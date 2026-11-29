@@ -5,7 +5,7 @@
 #
 # Output: excalidraw-app/build/ — a static bundle that derives its API base and
 # its socket URL from window.location.origin, so the same build serves both
-# board.euidos.ai (tunnel) and the tailnet name. Deployed by
+# board.euid.win (tunnel) and the tailnet name. Deployed by
 # fleet-infra/scripts (Builder C); nothing here touches a host.
 set -euo pipefail
 

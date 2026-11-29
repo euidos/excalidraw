@@ -12,11 +12,11 @@ Decisions taken (all approved):
    package) is retired when the port lands; its history stays in git.
 2. **Boards are stored by our own service** (`euidos/storage-backend`, Node 22
    + PostgreSQL) on euidos-internal, replacing Firebase.
-3. **Boards are server-readable.** Staff login (login.euidos.ai, Authentik)
+3. **Boards are server-readable.** Staff login (auth.euid.win, Authentik)
    is the privacy boundary; the per-room key still encrypts the socket relay
    because that code is untouched, and the key is stored with the board.
-4. **Identity comes from the edge**: `X-authentik-email` from the login proxy on `board.euidos.ai`,
-   Tailscale Serve headers on the tailnet name; the wall is the anonymous
+4. **Identity comes from the edge**: `X-authentik-email` from the login proxy on `board.euid.win`
+   (oauth2-proxy client `board`; nginx maps its `X-Forwarded-Email`), Tailscale Serve headers on the tailnet name; the wall is the anonymous
    "wall". Collaborator name and "created by" are the login email.
 5. **A board = a row in an index** (name, creator, last edit) with open / copy
    link / rename / delete. All boards visible to all staff. **No "show on
@@ -32,10 +32,10 @@ Platform constraints for everything below: `fleet-infra/docs/internal-platform-n
 ## Architecture
 
 ```
-browser (staff)  ──https──▶ login.euidos.ai proxy (Authentik) ─ login-edge ──┐
-wall / tailnet   ──https──▶ Tailscale Serve (euidos-internal.…ts.net:443) ───┤
-                                                                            ▼
-                     nginx `euidos.internal`  (two server blocks: :80 login, :8081 tailnet)
+browser (staff)  ──https──▶ board.euid.win: oauth2-proxy `board` (auth.euid.win) ─ board-auth ───┐
+tailnet          ──https──▶ Tailscale Serve (euidos-internal.…ts.net:443) ───────────────────────┤
+                                                                                                 ▼
+                     nginx `euidos.internal`  (two server blocks: :8082 login, :8081 tailnet)
                        /            static app build (excalidraw-app/build)
                        /api/        storage backend  (euidos/storage-backend, :3000)
                        /socket.io/  excalidraw-room  (relay only, no persistence)
@@ -78,8 +78,8 @@ does not) —, `files(id text pk, board_id, content_type, bytes bytea, created_a
 SQL files applied at start-up, idempotent.
 
 Identity resolution in the backend, in this order:
-1. `X-Euidos-Listener: login` (nginx's :80 block, reached only by the login
-   server's outpost) + `X-authentik-email` → `via:"login"`, login = the email;
+1. `X-Euidos-Listener: login` (nginx's :8082 block, reached only by the board's
+   oauth2-proxy) + `X-authentik-email` → `via:"login"`, login = the email;
    that listener without an email → 401.
 2. else `X-Euidos-Listener: tailnet` (set by nginx's :8081 block only; nginx
    strips client copies on both blocks) → `Tailscale-User-Login` if present →
@@ -247,7 +247,7 @@ run. What landed, as facts for phase 4 and anyone reading this plan later:
   the new identity model actually authored.
 - **The two identity branches (G-P3.5 / G-P3.9), open across all three phases of this iteration.** `via:"tailnet"`
   from the founder's own untagged device at `https://euidos-internal.pony-bellatrix.ts.net/api/me`, and
-  `via:"login"` after a real login at `https://board.euidos.ai/api/me`, are both still proven only up to the
+  `via:"login"` after a real login at `https://board.euid.win/api/me`, are both still proven only up to the
   header-forgery level — no non-interactive agent session can mint a real login session or run from an untagged
   device. This is the 2-minute founder check below, not a task to route around with more agent-side header
   injection.
@@ -271,11 +271,11 @@ run. What landed, as facts for phase 4 and anyone reading this plan later:
   noise-floor seeding, N20 bound interim preview growth, N21 unreproduced toolbar-latch flake) — untouched by
   phases 2 or 3, most blocked on the wall cutover itself (N13 specifically needs the kiosk's real microphone).
 
-## Founder test — 2-minute walkthrough on `https://board.euidos.ai`
+## Founder test — 2-minute walkthrough on `https://board.euid.win`
 
-Do this in a normal browser tab, signed in through login.euidos.ai as usual.
+Do this in a normal browser tab, signed in through auth.euid.win as usual.
 
-1. Open `https://board.euidos.ai`. **Expect**: a list titled "Boards", not the drawing canvas — your name
+1. Open `https://board.euid.win`. **Expect**: a list titled "Boards", not the drawing canvas — your name
    (your email) shown as the signed-in identity, and a "New board" button.
 2. Click "New board", type a name, confirm. **Expect**: it opens straight into a blank canvas; draw one shape.
 3. Send the same board to a colleague — copy the link (button on the boards list, or from the share dialog in
@@ -294,7 +294,7 @@ Do this in a normal browser tab, signed in through login.euidos.ai as usual.
 
 **Two identity checks** (open each in a browser, no special steps):
 
-- `https://board.euidos.ai/api/me` — should answer `{"login":"<your email>","name":"<your name>","via":"login"}`.
+- `https://board.euid.win/api/me` — should answer `{"login":"<your email>","name":"<your name>","via":"login"}`.
 - `https://euidos-internal.pony-bellatrix.ts.net/api/me` from your OWN (untagged) device on the tailnet —
   should answer `{"login":"<your email>","name":"<your name>","via":"tailnet"}`, NOT `via:"wall"`. If it says
   `"wall"`, your device is reading as an anonymous tailnet node rather than you personally — worth reporting

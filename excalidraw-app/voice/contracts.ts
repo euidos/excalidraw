@@ -304,8 +304,8 @@ export interface VoiceSettings {
 export const STT_DIRECT_URL = "http://100.81.33.83:8770";
 
 /**
- * Where THIS page reaches the STT server. On the wall kiosk the page is plain HTTP on loopback, so it dials the
- * desktop directly. Everywhere else the board is served over HTTPS (Tailscale Serve, board.euidos.ai), and a browser
+ * Where THIS page reaches the STT server. A page served plain HTTP on loopback (a local build) dials the
+ * desktop directly. Everywhere else the board is served over HTTPS (Tailscale Serve, board.euid.win), and a browser
  * refuses a plain-HTTP fetch from an HTTPS page as mixed content, so nginx in front of the hosted board proxies the
  * server same-origin at `/stt/` (fleet-infra stacks/euidos-internal/nginx.conf). Takes the location explicitly so it
  * can be unit-tested outside a browser.

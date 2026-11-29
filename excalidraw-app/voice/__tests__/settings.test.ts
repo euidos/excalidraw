@@ -110,7 +110,7 @@ describe("loadSettings — the language allow-list", () => {
 });
 
 describe("defaultSttUrl — the hosted board must call the server same-origin", () => {
-  it("dials the desktop directly from loopback (the wall kiosk) and outside a browser", () => {
+  it("dials the desktop directly from loopback (a local build) and outside a browser", () => {
     expect(
       defaultSttUrl({ hostname: "127.0.0.1", origin: "http://127.0.0.1:8765" }),
     ).toBe(STT_DIRECT_URL);
@@ -128,9 +128,9 @@ describe("defaultSttUrl — the hosted board must call the server same-origin", 
     ).toBe("https://euidos-internal.pony-bellatrix.ts.net/stt");
     expect(
       defaultSttUrl({
-        hostname: "board.euidos.ai",
-        origin: "https://board.euidos.ai",
+        hostname: "board.euid.win",
+        origin: "https://board.euid.win",
       }),
-    ).toBe("https://board.euidos.ai/stt");
+    ).toBe("https://board.euid.win/stt");
   });
 });

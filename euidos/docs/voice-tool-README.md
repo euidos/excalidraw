@@ -19,9 +19,10 @@ in a second repository. The working clone is on **dev-woo** at `/root/dev_worksp
 key-based root over the tailnet). Private, no licence — treat it as the founder's code.
 
 **Two surfaces.** The **hosted board** (euidos-internal: `https://euidos-internal.pony-bellatrix.ts.net` on the
-tailnet, `https://board.euidos.ai` behind Access) is the one this code ships to now; boards there are shared and
-persisted through `/api` (`excalidraw-app/data/euidosStorage.ts`), so the voice tool's scaffolding is broadcast to
-peers and swept on every load. The **wall kiosk** is a wall-mounted touch display in the founder's office driven by
+tailnet, `https://board.euid.win` behind the board's oauth2-proxy with the login at auth.euid.win) is the one this
+code ships to now; boards there are shared and persisted through `/api` (`excalidraw-app/data/euidosStorage.ts`), so
+the voice tool's scaffolding is broadcast to peers and swept on every load.
+The **wall kiosk** is a wall-mounted touch display in the founder's office driven by
 a small Ubuntu 24.04 PC (tailnet `100.102.3.47`) that boots into Chromium kiosk mode against
 `http://127.0.0.1:8765`; it still serves the pre-port static build off its own disk, keeps the founder's board in
 that origin's localStorage, and **is frozen until the founder approves the cutover** — everything below about
