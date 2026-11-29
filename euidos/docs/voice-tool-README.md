@@ -18,15 +18,13 @@ repo so upstream Excalidraw merges in (`git fetch upstream && git merge upstream
 in a second repository. The working clone is on **dev-woo** at `/root/dev_workspaces/excalidraw` (`ssh dev-woo`,
 key-based root over the tailnet). Private, no licence — treat it as the founder's code.
 
-**Two surfaces.** The **hosted board** (euidos-internal: `https://euidos-internal.pony-bellatrix.ts.net` on the
+**Where it runs.** The **hosted board** (euidos-internal: `https://euidos-internal.pony-bellatrix.ts.net` on the
 tailnet, `https://board.euid.win` behind the board's oauth2-proxy with the login at auth.euid.win) is the one this
-code ships to now; boards there are shared and persisted through `/api` (`excalidraw-app/data/euidosStorage.ts`), so
-the voice tool's scaffolding is broadcast to peers and swept on every load.
-The **wall kiosk** is a wall-mounted touch display in the founder's office driven by
-a small Ubuntu 24.04 PC (tailnet `100.102.3.47`) that boots into Chromium kiosk mode against
-`http://127.0.0.1:8765`; it still serves the pre-port static build off its own disk, keeps the founder's board in
-that origin's localStorage, and **is frozen until the founder approves the cutover** — everything below about
-deploying to it is kept for that day, not for today.
+code ships to; boards there are shared and persisted through `/api` (`excalidraw-app/data/euidosStorage.ts`), so the
+voice tool's scaffolding is broadcast to peers and swept on every load. The **wall kiosk**, a wall-mounted touch
+display in the founder's office driven by a small Ubuntu 24.04 PC (tailnet device `whiteboard`), runs that same
+hosted board: Chromium in app mode on the wall's room at `https://board.euid.win`, signed in as
+`whiteboard@euidos.ai` ("The wall kiosk" below).
 
 ## Setup
 
@@ -107,7 +105,7 @@ opens settings, because on the IR frame a "tap" is routinely 700 ms and long-pre
 
 | Setting | Default | What it is for |
 | --- | --- | --- |
-| STT URL | `http://100.81.33.83:8770` on loopback (the kiosk); `<origin>/stt` anywhere else (the hosted board, proxied by nginx) | Any OpenAI-compatible transcription endpoint works as a stand-in. |
+| STT URL | `http://100.81.33.83:8770` on loopback (a local build); `<origin>/stt` anywhere else (the hosted board and the wall, proxied by nginx) | Any OpenAI-compatible transcription endpoint works as a stand-in. |
 | Language | auto | Force `ko` or `en` when auto-detection keeps guessing wrong. Those two are the only languages enabled: the STT server's own allow-list (`STT_LANGUAGES`, default `ko,en`) restricts auto-detection to them and answers any other explicit language with 400, which is what stopped Korean coming back as Japanese. A stored `ja`/`zh` from an older build is reset to auto on load. |
 | Prompt | empty | Hint words (names, jargon) handed to whisper. |
 | Microphone | Default | The whiteboard has several inputs; an exact device that fails falls back to the default. |
@@ -181,91 +179,53 @@ ships the bundle + the storage image to euidos-internal. Nothing in this directo
 
 **Kill switch.** Build with `VITE_APP_ENABLE_VOICE=false` and the tool is gone: no toolbar button, no main-menu
 entry, no microphone prompt, no `window.__excalidrawVoice`. Fail-open — only that exact string disables it, so
-the e2e suite, the kiosk build and `yarn start` (none of which set it) are unaffected. It exists for the same
+the e2e suite, the hosted build and `yarn start` (none of which set it) are unaffected. It exists for the same
 reason `VITE_APP_ENABLE_PWA` and `VITE_APP_ENABLE_TRACKING` do: a fork-only surface that a bad rebase against
 upstream's toolbar markup, or an origin where nobody speaks, should be able to switch off without a code change.
 
-**The wall kiosk (LEGACY, frozen).** Everything from here to the end of "Probing the live kiosk" describes the
-static path that shipped `whiteboard/dist` to `root@100.102.3.47`. `whiteboard/` no longer exists, so
-`euidos/scripts/kiosk/deploy-static.sh` cannot run as written and **must not be run**: the kiosk keeps serving its
-last build and the founder's board lives in that page's storage. Kept verbatim because the host facts (units,
-paths, CDP, rollback) are still true and the cutover will need them.
+**The wall kiosk.** It runs the deployed board, so a deploy of the hosted board reaches it on its next reload;
+nothing deploys to the wall itself. The same facts, from the hosting side, are in fleet-infra
+`stacks/euidos-internal/README.md` ("The wall kiosk").
 
-```sh
-euidos/scripts/kiosk/deploy-static.sh              # LEGACY — do not run
-euidos/scripts/kiosk/deploy-static.sh --no-build   # LEGACY — do not run
-```
+- **Device:** the tailnet device `whiteboard` (Ubuntu 24.04, GNOME, user `euidos`, `tag:devbox-woo`), reached by
+  Tailscale SSH as root from dev-woo (`ssh root@whiteboard`).
+- **Start:** at login, `~/.config/autostart/excalidraw.desktop` runs `/usr/local/bin/excalidraw`, which is
+  `euidos/scripts/kiosk/excalidraw-launcher.sh` (install: copy it there, mode 0755). It opens Chromium in app mode on
+  the wall's room URL, read from `~/.config/excalidraw/wall-url` (0600, only on the wall: the room's key is after
+  `#` and never goes in the repo; `WALL_URL` in the environment overrides it, and without either the board's room
+  list opens), with `--use-fake-ui-for-media-stream` (the microphone without a prompt) and
+  `--remote-debugging-port=9222` (CDP on localhost, for probes from dev-woo).
+- **Sign-in:** `whiteboard@euidos.ai` (account kind person, groups `kiosk` and `staff`) through the board's
+  oauth2-proxy at board.euid.win: a 30-day cookie, refreshed hourly.
+- **Credentials:** only on the wall, in KeePassXC (`~/Passkeys/wall.kdbx` + `wall.keyx`, autostart
+  `keepassxc-wall.desktop`): a passkey for auth.euid.win and the login password (entry "의도스 (auth.euid.win)").
+  Chromium reaches KeePassXC through the KeePassXC-Browser extension and a socket bridge
+  (`~/.local/bin/kpx-bridge.py`, user unit `kpx-bridge.service`).
+- **Re-login** (rarely needed: the cookie expired or the tokens were revoked):
+  1. At the wall, type `whiteboard@euidos.ai`.
+  2. Paste the password from KeePassXC.
+  3. Approve "Authenticate" in KeePassXC's passkey dialog. If the page just waits (about 60 s): KeePassXC unlocked
+     itself at start with the key file and its browser service has no current database (KeePassXC behaviour), so
+     lock and unlock it once in its window (Ctrl+L, then Unlock) and try again.
+  4. Reopen the board (restart the kiosk app) to get back to the room.
 
-**Access required:** `100.102.3.47` is a **Tailscale-only** address — plain `ssh` from outside the tailnet hangs
-or is refused, and there is no public route. You need the box on the tailnet and key-based `root@` SSH to it
-(dev-woo has it; verify with `ssh root@100.102.3.47 true`). Override the target with `WB_HOST=user@host`.
-
-`deploy.sh` rsyncs `dist/` into `/home/euidos/excalidraw`, which the user unit `excalidraw.service` serves with
-`python http.server` on `127.0.0.1:8765`, then restarts the kiosk unit `excalidraw-ui.service`. The kiosk runs
-`/usr/local/bin/excalidraw` (`scripts/excalidraw-launcher.sh`): snap Chromium in `--app=http://127.0.0.1:8765`
-mode with `--use-fake-ui-for-media-stream` (grants the microphone without a prompt — the page is local-only) and
-`--remote-debugging-port=9222` for CDP probes.
-
-### If a deploy breaks the kiosk
-
-`deploy.sh` runs under `set -euo pipefail`, so any step that fails stops the script — but the steps are not
-atomic and there is **no automatic rollback**: `rsync --delete` overwrites `/home/euidos/excalidraw` in place and
-keeps no previous copy. Take one before a risky deploy if you want a one-command way back:
-
-```sh
-ssh root@100.102.3.47 'rm -rf /home/euidos/excalidraw.prev && cp -a /home/euidos/excalidraw /home/euidos/excalidraw.prev'
-```
-
-**Did it actually land?** The script's own second-to-last line prints the HTTP status of
-`http://127.0.0.1:8765/` and the hashed bundle name from the deployed `index.html` (e.g. `200` and
-`index-AbC123.js`). A `200` plus a bundle name that matches your fresh `dist/` means the files are served; a
-blank or unchanged hash means rsync went somewhere else.
-
-**The wall is black / still shows the old build.** Files and kiosk are two separate units — check them in that
-order:
-
-```sh
-ssh root@100.102.3.47 'systemctl --user -M euidos@ status excalidraw.service --no-pager'      # the file server
-ssh root@100.102.3.47 'systemctl --user -M euidos@ status excalidraw-ui.service --no-pager'   # Chromium kiosk
-ssh root@100.102.3.47 'journalctl --user -M euidos@ -u excalidraw-ui.service -n 50 --no-pager'
-```
-
-If the file server is down the page cannot load at all (`curl` above returns nothing); start it with
-`systemctl --user -M euidos@ start excalidraw.service`. If only the kiosk unit failed to come back, re-run the
-script's own last step by hand:
-
-```sh
-ssh root@100.102.3.47 'systemctl --user -M euidos@ restart excalidraw-ui.service ||
-  systemd-run --user -M euidos@ --unit=excalidraw-ui /usr/local/bin/excalidraw'
-```
-
-A restart that leaves the screen unchanged usually means Chromium reopened the **cached** page; bundle names are
-content-hashed, so a hard reload over CDP (`euidos/scripts/kiosk/kiosk-probe.mjs`, which prints the loaded URL and
-`status()`) tells you which build is really in the browser.
-
-**Going back to the last known-good build.** Nothing on the whiteboard remembers the old code, so the rollback is
-a rebuild on dev-woo:
-
-```sh
-ssh root@100.102.3.47 'rsync -a --delete /home/euidos/excalidraw.prev/ /home/euidos/excalidraw/'  # if you took the copy
-git log --oneline -10                 # pick the last commit that was deployed and worked
-git checkout <good-commit> -- whiteboard   # only a pre-port commit still has that tree
-# then build it in a throwaway worktree and rsync from there
-```
-
-Then restore your working tree (`git checkout main -- .` / `git stash pop`). Whichever way you go back, the
-founder's drawings are untouched: the board lives in the browser profile's storage for
-`http://127.0.0.1:8765`, not in `dist/`, so deploying, rolling back and restarting the kiosk never move it. The
-one thing that does destroy it is `scripts/kiosk-clear.mjs`.
+The pre-port static path (`euidos/scripts/kiosk/deploy-static.sh`, the `127.0.0.1:8765` file server,
+`excalidraw.service`) is history: the script cannot run and must not be made to.
 
 ### Probing the live kiosk
 
 Open the CDP tunnel from dev-woo once, then run any probe against it:
 
 ```sh
-ssh -f -N -L 9223:127.0.0.1:9222 root@100.102.3.47
+ssh -f -N -L 9223:127.0.0.1:9222 root@whiteboard
 node euidos/scripts/kiosk/kiosk-probe.mjs /tmp/kiosk.png [--stroke]
 ```
+
+**The probes predate the hosted board.** They pick the wall's page by the old local origin `127.0.0.1:8765`, so
+against today's wall (`https://board.euid.win`) they find no page until that match is updated;
+`kiosk-offset-check.mjs` also fetches the STT host over plain HTTP, which an HTTPS page refuses as mixed content,
+and `kiosk-restore.mjs` reads `localStorage`, where hosted boards do not live. The board on the wall is a real
+shared board: a probe may only add and remove its own elements (voice-tool-CLAUDE.md, "Never").
 
 | Probe | What it answers |
 | --- | --- |
@@ -329,7 +289,8 @@ proves attribution. `jfk-dense.wav` and `silence.wav` are generated on first use
   `excalidraw-app/vite.config.mts`, emitted to `build/fonts/`, with `window.EXCALIDRAW_ASSET_PATH` set in
   `index.html`) — there is no `copy-fonts` step any more. Check that `build/fonts/` shipped and that
   `document.fonts.check("20px Excalifont")` is true after a `document.fonts.load`.
-- **Old drawings missing.** The app reads the vanilla keys `excalidraw`, `excalidraw-state`, `excalidraw-library`,
-  `excalidraw-theme` and the `files-db` IndexedDB store — all per-origin, so the app must be served from the same
-  origin as before (`http://127.0.0.1:8765`). A different port, hostname or profile shows an empty board; the old
-  data is not lost, it is on the other origin.
+- **Old drawings missing.** A shared board lives in `/api` on the hosted board; open it from the boards list or its
+  link. A drawing that was never shared lives only in the browser: the app reads the vanilla keys `excalidraw`,
+  `excalidraw-state`, `excalidraw-library`, `excalidraw-theme` and the `files-db` IndexedDB store, all per-origin,
+  so a different port, hostname or profile shows an empty canvas; the old data is not lost, it is on the other
+  origin (the pre-port wall build kept its board at `http://127.0.0.1:8765`).

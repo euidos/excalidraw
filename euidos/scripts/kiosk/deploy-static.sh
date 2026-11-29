@@ -2,17 +2,15 @@
 #
 # ============================== LEGACY — DO NOT RUN ==============================
 # This is the STATIC path that shipped `whiteboard/dist` to the wall kiosk
-# (100.102.3.47), kept verbatim until the wall is cut over to the hosted board.
-# `whiteboard/` no longer exists in this repo, so `npm run build` and
-# `dist/index.html` below refer to a tree that is gone: as written this script
-# CANNOT run, and it must not be made to. The kiosk still serves the last static
-# build off its own disk and keeps the founder's board in that page's
-# localStorage; the cutover is deferred and needs the founder's go (collab-plan
-# phase 2). Until then: do not deploy to, reload, or relaunch that kiosk.
-# To resurrect it, build an older commit of whiteboard/ in a worktree and rsync
-# from there — the rest of this file (paths on the kiosk, the CDP reload, the
-# --restart path) is still accurate about the HOST.
-# The hosted board deploys with fleet-infra/scripts/deploy-whiteboard.sh instead.
+# before the port, kept only as history. Since 2026-11-29 the wall runs the
+# hosted board (https://board.euid.win, signed in as whiteboard@euidos.ai;
+# launcher: excalidraw-launcher.sh), so nothing deploys to the wall itself: a
+# deploy of the hosted board (fleet-infra/scripts/deploy-whiteboard.sh) reaches
+# it on its next reload. `whiteboard/` no longer exists in this repo, so
+# `npm run build` and `dist/index.html` below refer to a tree that is gone: as
+# written this script CANNOT run, and it must not be made to. Its host facts
+# (the 127.0.0.1:8765 file server, excalidraw.service, the CDP reload) describe
+# the pre-port wall, not today's.
 # =================================================================================
 #
 # Deploy the built app to the whiteboard kiosk.

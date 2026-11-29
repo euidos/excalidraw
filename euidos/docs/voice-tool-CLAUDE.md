@@ -95,10 +95,11 @@ not the cwd — so they need `node_modules` reachable from `euidos/scripts/kiosk
 ln -s ../../e2e/node_modules euidos/scripts/kiosk/node_modules   # or: cd euidos/scripts/kiosk && npm install
 ```
 
-`deploy-static.sh` is the LEGACY wall-kiosk path and cannot run any more (it builds `whiteboard/dist`, which is
-gone). The wall still serves its old static build off its own disk; **do not deploy to it, reload it or relaunch
-it** — the cutover is deferred and needs the founder's go. The hosted board deploys with
-`fleet-infra/scripts/deploy-whiteboard.sh <ref>`.
+`deploy-static.sh` is the pre-port wall-kiosk path, kept as history; it cannot run (it builds `whiteboard/dist`,
+which is gone) and must not be made to. The wall runs the hosted board (`https://board.euid.win`, signed in as
+`whiteboard@euidos.ai`; its launcher is `excalidraw-launcher.sh`, voice-tool-README.md "The wall kiosk"), so nothing
+deploys to the wall itself: the hosted board deploys with `fleet-infra/scripts/deploy-whiteboard.sh <ref>` and the
+wall shows it on its next reload.
 
 ## The model, in one paragraph
 
@@ -295,14 +296,15 @@ desktop-woo, the founder's own Windows desktop: sole owner, no on-call, only the
 must exist before any status is marked met, and a flake is a failure.
 
 Which URL is exercised depends on the origin, by design (`contracts.defaultSttUrl`): a loopback origin (the e2e's
-`127.0.0.1:4173`, the kiosk's `127.0.0.1:8765`) dials `100.81.33.83:8770` DIRECTLY; every other origin posts to
+`127.0.0.1:4173`, a local build) dials `100.81.33.83:8770` DIRECTLY; every other origin posts to
 `<origin>/stt`, which euidos-internal's nginx proxies — with the identity headers stripped, so the multipart
 upload carries no `Cookie`/`Tailscale-User-*`. Both branches are live and both were measured in 0.2.0 phase 2.
 
-For the deployed kiosk, tunnel CDP (`ssh -f -N -L 9223:127.0.0.1:9222 root@100.102.3.47`) and run the probes in
-`euidos/scripts/kiosk/`. Both the whiteboard (`100.102.3.47`) and the STT host are **tailnet-only**, so plain
-`ssh` from off the tailnet just fails. **The wall kiosk still runs the pre-port static build off its own disk and
-is frozen until the founder approves the cutover** — read from it, never write to it.
+For the wall kiosk, tunnel CDP (`ssh -f -N -L 9223:127.0.0.1:9222 root@whiteboard`, Tailscale SSH from dev-woo)
+and run the probes in `euidos/scripts/kiosk/` — once they match the hosted page: they still look for the pre-port
+origin `127.0.0.1:8765` (voice-tool-README.md, "Probing the live kiosk"). Both the whiteboard and the STT host are
+**tailnet-only**, so plain `ssh` from off the tailnet just fails. **The wall shows a real shared board on
+`https://board.euid.win`**: read from it; a probe may only add and remove its own elements (see "Never").
 
 ## Never
 

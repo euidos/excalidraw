@@ -16,16 +16,19 @@ Decisions taken (all approved):
    is the privacy boundary; the per-room key still encrypts the socket relay
    because that code is untouched, and the key is stored with the board.
 4. **Identity comes from the edge**: `X-authentik-email` from the login proxy on `board.euid.win`
-   (oauth2-proxy client `board`; nginx maps its `X-Forwarded-Email`), Tailscale Serve headers on the tailnet name; the wall is the anonymous
-   "wall". Collaborator name and "created by" are the login email.
+   (oauth2-proxy client `board`; nginx maps its `X-Forwarded-Email`), Tailscale Serve headers on the tailnet name;
+   a tagged tailnet device is the anonymous "wall" (the wall kiosk itself signs in as `whiteboard@euidos.ai` on
+   board.euid.win). Collaborator name and "created by" are the login email.
 5. **A board = a row in an index** (name, creator, last edit) with open / copy
    link / rename / delete. All boards visible to all staff. **No "show on
    wall"** (deferred by the founder), no per-board permissions, no external
    sharing (the login proxy is staff-only).
 
-Also deferred, needs the founder's go: cutting the wall kiosk over from its
+Also deferred at the time, needing the founder's go: cutting the wall kiosk over from its
 local static build to the hosted app, and importing today's wall board as
-board number one. Until then the kiosk keeps running `whiteboard/` round 5.
+board number one. **The cutover is done (2026-11-29):** the wall opens its room on the hosted board at
+`https://board.euid.win`, signed in as `whiteboard@euidos.ai` (fleet-infra `stacks/euidos-internal/README.md`,
+"The wall kiosk").
 
 Platform constraints for everything below: `fleet-infra/docs/internal-platform-notes.md`.
 
@@ -237,11 +240,10 @@ run. What landed, as facts for phase 4 and anyone reading this plan later:
 
 **Blocking phase 4 planning, needs the founder (not another build round):**
 
-- **Wall cutover.** The kiosk (`100.102.3.47`) currently opens a bare origin, which is now the boards INDEX,
-  not a board — after cutover its URL must carry a `#room=` (or click through from the index), or the wall
-  displays a list instead of a canvas. Nothing has been changed on the kiosk; it has not been contacted by any
-  agent in this iteration.
-- **Board import.** The wall's existing local-static board (still on `whiteboard/` round 5) has no import path
+- **Wall cutover — done 2026-11-29.** The wall opens its room on `https://board.euid.win` (the URL with the
+  room's `#room=` key lives only on the wall, in its launcher's `~/.config/excalidraw/wall-url`), signed in as
+  `whiteboard@euidos.ai`, so it shows a canvas, not the boards index.
+- **Board import.** The wall's local-static board (from `whiteboard/` round 5) has no import path
   into the new storage backend. A one-off script or an admin route needs to turn that board into a normal row
   before or during cutover, and needs to decide what "created by" / "updated by" means for a board nobody in
   the new identity model actually authored.
@@ -269,7 +271,8 @@ run. What landed, as facts for phase 4 and anyone reading this plan later:
   opens the index (today it opens a board directly).
 - 0.1.0's own still-open rows (N13 kiosk real-mic re-measure, N17 native multi-point line conversion, N18 VAD
   noise-floor seeding, N20 bound interim preview growth, N21 unreproduced toolbar-latch flake) — untouched by
-  phases 2 or 3, most blocked on the wall cutover itself (N13 specifically needs the kiosk's real microphone).
+  phases 2 or 3, most of them blocked on the wall cutover (done 2026-11-29; N13 specifically needs the kiosk's
+  real microphone).
 
 ## Founder test — 2-minute walkthrough on `https://board.euid.win`
 
