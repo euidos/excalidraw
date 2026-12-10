@@ -89,12 +89,13 @@ const renderApp: TestRenderFn = async (ui, options) => {
     if (!interactiveCanvas) {
       throw new Error("not initialized yet");
     }
+  });
 
-    // hack-awaiting app.initialScene() which solves some test race conditions
-    // (later we may switch this with proper event listener)
-    if (window.h.state.isLoading) {
-      throw new Error("still loading");
-    }
+  // Wait for app.initializeScene() on the editor's own "initialize" event (it replays if already emitted), not by
+  // polling `isLoading` under waitFor's 1 s deadline: loading takes longer on a busy machine (CI runs this suite
+  // beside other builds), and the deadline then failed whichever test happened to load slowly.
+  await act(async () => {
+    await window.h.app.onEvent("editor:initialize");
   });
 
   return renderResult;
