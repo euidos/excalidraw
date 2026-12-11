@@ -119,6 +119,12 @@ describe("Test <MermaidToExcalidraw/>", () => {
   it("should open mermaid popup when active tool is mermaid", async () => {
     const dialog = document.querySelector(".ttd-dialog")!;
     await waitFor(() => expect(dialog.querySelector("canvas")).not.toBeNull());
+    // the snapshot shows the fallback <textarea>: wait for it, not just the canvas (the loading spinner that comes
+    // first when loading passes 300 ms would be in the snapshot instead)
+    await getTextEditor({
+      selector: "textarea.ttd-dialog-input",
+      waitForEditor: true,
+    });
     expect(normalizeDialogSnapshot(dialog)).toMatchSnapshot();
   });
 
@@ -127,7 +133,8 @@ describe("Test <MermaidToExcalidraw/>", () => {
 
     expect(dialog).not.toBeNull();
 
-    const selector = ".ttd-dialog-input";
+    // the fallback <textarea>, not the loading spinner that shares its class (shown when loading passes 300 ms)
+    const selector = "textarea.ttd-dialog-input";
     let editor = await getTextEditor({ selector, waitForEditor: true });
 
     expect(dialog.querySelector('[data-testid="mermaid-error"]')).toBeNull();
