@@ -3,9 +3,9 @@ import { act } from "@testing-library/react";
 import {
   render,
   queries,
-  waitFor,
   fireEvent,
   cleanup,
+  getConfig,
 } from "@testing-library/react";
 import ansi from "ansicolor";
 
@@ -43,6 +43,26 @@ type TestRenderFn = (
   >,
 ) => Promise<RenderResult<typeof customQueries>>;
 
+const isMounted = (container: HTMLElement) =>
+  container.querySelector("canvas.static") !== null &&
+  container.querySelector("canvas.interactive") !== null;
+
+/** Resolve once the editor's two canvases are in `container`; no deadline (vitest's test timeout bounds a hang). */
+const untilMounted = (container: HTMLElement) =>
+  new Promise<void>((resolve) => {
+    if (isMounted(container)) {
+      resolve();
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (isMounted(container)) {
+        observer.disconnect();
+        resolve();
+      }
+    });
+    observer.observe(container, { childList: true, subtree: true });
+  });
+
 const renderApp: TestRenderFn = async (ui, options) => {
   // when tests reuse Pointer instances let's reset the last
   // pointer poisitions so there's no leak between tests
@@ -78,18 +98,10 @@ const renderApp: TestRenderFn = async (ui, options) => {
     },
   });
 
-  await waitFor(() => {
-    const canvas = renderResult.container.querySelector("canvas.static");
-    if (!canvas) {
-      throw new Error("not initialized yet");
-    }
-
-    const interactiveCanvas =
-      renderResult.container.querySelector("canvas.interactive");
-    if (!interactiveCanvas) {
-      throw new Error("not initialized yet");
-    }
-  });
+  // Wait for the editor to mount (<InitializeApp> loads the locale first) on DOM mutations, not under waitFor's
+  // 1 s deadline: mounting takes longer on a busy machine, and the deadline then failed whichever test mounted
+  // slowly ("not initialized yet"). asyncWrapper is what waitFor runs in: it lets React commit outside act().
+  await getConfig().asyncWrapper(() => untilMounted(renderResult.container));
 
   // Wait for app.initializeScene() on the editor's own "initialize" event (it replays if already emitted), not by
   // polling `isLoading` under waitFor's 1 s deadline: loading takes longer on a busy machine (CI runs this suite
