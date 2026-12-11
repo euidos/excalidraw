@@ -118,9 +118,12 @@ const renderApp: TestRenderFn = async (ui, options) => {
   // Wait for app.initializeScene() on the editor's own "initialize" event (it replays if already emitted), not by
   // polling `isLoading` under waitFor's 1 s deadline: loading takes longer on a busy machine (CI runs this suite
   // beside other builds), and the deadline then failed whichever test happened to load slowly.
-  await act(async () => {
-    await window.h.app.onEvent("editor:initialize");
-  });
+  // Never inside act(): React holds every render scheduled during an async act() until its callback returns, and
+  // the event needs initializeScene's `isLoading: false` to commit, so an update scheduled after act() began (a
+  // late initialData, ExcalidrawApp's collab/API chain, a loaded machine) deadlocked until the test timed out.
+  await getConfig().asyncWrapper(() =>
+    window.h.app.onEvent("editor:initialize"),
+  );
   waitingFor = "";
 
   return renderResult;
