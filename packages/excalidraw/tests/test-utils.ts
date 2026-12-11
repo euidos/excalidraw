@@ -8,6 +8,7 @@ import {
   getConfig,
 } from "@testing-library/react";
 import ansi from "ansicolor";
+import { onTestFailed } from "vitest";
 
 import { ORIG_ID, arrayToMap } from "@excalidraw/common";
 
@@ -101,7 +102,18 @@ const renderApp: TestRenderFn = async (ui, options) => {
   // Wait for the editor to mount (<InitializeApp> loads the locale first) on DOM mutations, not under waitFor's
   // 1 s deadline: mounting takes longer on a busy machine, and the deadline then failed whichever test mounted
   // slowly ("not initialized yet"). asyncWrapper is what waitFor runs in: it lets React commit outside act().
+  // These waits have no deadline of their own, so a hang ends as vitest's bare "Test timed out": name the step.
+  let waitingFor = "the editor to mount (canvas.static and canvas.interactive)";
+  onTestFailed(() => {
+    if (waitingFor) {
+      console.error(
+        `render() was still waiting for ${waitingFor}; isLoading=${window.h.state?.isLoading}`,
+      );
+    }
+  });
   await getConfig().asyncWrapper(() => untilMounted(renderResult.container));
+  waitingFor =
+    'the editor\'s "editor:initialize" event (app.initializeScene())';
 
   // Wait for app.initializeScene() on the editor's own "initialize" event (it replays if already emitted), not by
   // polling `isLoading` under waitFor's 1 s deadline: loading takes longer on a busy machine (CI runs this suite
@@ -109,6 +121,7 @@ const renderApp: TestRenderFn = async (ui, options) => {
   await act(async () => {
     await window.h.app.onEvent("editor:initialize");
   });
+  waitingFor = "";
 
   return renderResult;
 };
